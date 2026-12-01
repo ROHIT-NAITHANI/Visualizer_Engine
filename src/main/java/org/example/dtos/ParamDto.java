@@ -1,4 +1,3 @@
 package org.example.dtos;
 
-public record ParamDto() {
-}
+public record ParamDto(String name, String type) {}
