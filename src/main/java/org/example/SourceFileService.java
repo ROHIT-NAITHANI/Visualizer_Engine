@@ -5,13 +5,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class SourceFileService {
+    private static final String JAVA_UTIL_IMPORT = "import java.util.*; ";
+    private static final String SOURCE_FILE_NAME = "Solution.java";
 
     public Path saveSource(String code) throws IOException {
-        Path workspace = Files.createTempDirectory("nopecode-"); // already unique
-
-        Files.writeString(workspace.resolve("Solution.java"),
-                "import java.util.*; " + code); // same line, so line numbers don't shift
-
+        if (code == null || code.isBlank()) {
+            throw new IllegalArgumentException("Submitted code must not be blank.");
+        }
+        Path workspace = Files.createTempDirectory("visuliser-engine-");
+        Files.writeString(
+                workspace.resolve(SOURCE_FILE_NAME),
+                JAVA_UTIL_IMPORT + code
+        );
         return workspace;
     }
 }
