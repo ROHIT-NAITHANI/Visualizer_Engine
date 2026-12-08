@@ -68,7 +68,7 @@ public class Tracer {
                     } else if (event instanceof BreakpointEvent e) {
 
                         e.request().disable();                    // first call only
-                        entryDepth = e.thread().frameCount();     // to recognise the matching return
+                        entryDepth = e.thread().frameCount();     // to recognize the matching return
 
                         MethodExitRequest exit = vm.eventRequestManager().createMethodExitRequest();
                         exit.addClassFilter("Solution");

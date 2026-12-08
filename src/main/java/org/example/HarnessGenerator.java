@@ -63,6 +63,7 @@ public class HarnessGenerator {
 
     private String literal(String type, JsonNode v) {
         return switch (type) {
+            case "String" -> "\"" + escapeJavaString(v.asText()) + "\"";
             case "int" -> String.valueOf(v.asInt());
             case "int[]" -> {
                 List<String> items = new ArrayList<>();
@@ -71,5 +72,15 @@ public class HarnessGenerator {
             }
             default -> throw new IllegalArgumentException("Unsupported type: " + type);
         };
+    }
+
+
+    private String escapeJavaString(String value) {
+        return value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
     }
 }
