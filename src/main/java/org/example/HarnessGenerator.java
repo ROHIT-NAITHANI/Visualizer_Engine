@@ -95,13 +95,30 @@ public class HarnessGenerator {
             case "float" -> v.floatValue() + "F";
             case "char" -> charLiteral(v.asText());
             case "short", "byte" -> String.valueOf(v.asInt());
-            case "int[]" -> {
-                List<String> items = new ArrayList<>();
-                v.forEach(n -> items.add(String.valueOf(n.asInt())));
-                yield "new int[]{" + String.join(", ", items) + "}";
+            case "boolean[]", "byte[]", "char[]", "short[]", "int[]",
+                    "long[]", "float[]", "double[]", "String[]" ->
+                    arrayLiteral(type.substring(0, type.length() - 2), v);
+            {
+                "code": "public class Solution {\n    public double averageTemperature(float[] temperatures) {\n        double total = 0;\n        for (float temperature : temperatures) {\n            total += temperature;\n        }\n        return total / temperatures.length;\n    }\n}",
+                    "methodName": "averageTemperature",
+                    "params": [
+                { "name": "temperatures", "type": "float[]" }
+  ],
+                "input": {
+                "temperatures": [20.0, 22.0, 24.0, 24.0]
             }
-            default -> throw new IllegalArgumentException("Unsupported type: " + type);
+            } default -> throw new IllegalArgumentException("Unsupported type: " + type);
         };
+    }
+
+    private String arrayLiteral(String elementType, JsonNode value) {
+        if (!value.isArray()) {
+            throw new IllegalArgumentException("Expected an array for type: " + elementType + "[]");
+        }
+
+        List<String> items = new ArrayList<>();
+        value.forEach(item -> items.add(literal(elementType, item)));
+        return "new " + elementType + "[]{" + String.join(", ", items) + "}";
     }
 
     private String charLiteral(String value) {

@@ -75,6 +75,57 @@ class HarnessGeneratorTest {
     }
 
     @Test
+    void shouldGenerateAllPrimitiveAndStringArrayInputs() throws Exception {
+        ObjectNode input = objectMapper.createObjectNode();
+        input.putArray("booleans").add(true).add(false);
+        input.putArray("bytes").add((byte) -8).add((byte) 7);
+        input.putArray("characters").add("A").add("'");
+        input.putArray("shorts").add((short) -1234).add((short) 5);
+        input.putArray("integers").add(1).add(-2);
+        input.putArray("longs").add(3L).add(-4L);
+        input.putArray("floats").add(1.25).add(-2.5);
+        input.putArray("doubles").add(3.14).add(-0.5);
+        input.putArray("words").add("hello").add("say \"hi\"");
+
+        List<ParamDto> params = List.of(
+                new ParamDto("booleans", "boolean[]"),
+                new ParamDto("bytes", "byte[]"),
+                new ParamDto("characters", "char[]"),
+                new ParamDto("shorts", "short[]"),
+                new ParamDto("integers", "int[]"),
+                new ParamDto("longs", "long[]"),
+                new ParamDto("floats", "float[]"),
+                new ParamDto("doubles", "double[]"),
+                new ParamDto("words", "String[]")
+        );
+        String solution = """
+                public class Solution {
+                    public void inspect(boolean[] booleans, byte[] bytes, char[] characters,
+                            short[] shorts, int[] integers, long[] longs, float[] floats,
+                            double[] doubles, String[] words) {}
+                }
+                """;
+        ExecutionRequestDto request = new ExecutionRequestDto(solution, "inspect", params, input);
+
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
+        Files.writeString(workspace.resolve("Solution.java"), solution);
+
+        assertTrue(source.contains("boolean[] booleans = new boolean[]{true, false};"));
+        assertTrue(source.contains("byte[] bytes = new byte[]{-8, 7};"));
+        assertTrue(source.contains("char[] characters = new char[]{'A', '\\''};"));
+        assertTrue(source.contains("short[] shorts = new short[]{-1234, 5};"));
+        assertTrue(source.contains("int[] integers = new int[]{1, -2};"));
+        assertTrue(source.contains("long[] longs = new long[]{3L, -4L};"));
+        assertTrue(source.contains("float[] floats = new float[]{1.25F, -2.5F};"));
+        assertTrue(source.contains("double[] doubles = new double[]{3.14, -0.5};"));
+        assertTrue(source.contains("String[] words = new String[]{\"hello\", \"say \\\"hi\\\"\"};"));
+
+        List<CompilerService.CompileError> errors = new CompilerService().compile(workspace);
+        assertTrue(errors.isEmpty(), () -> "Generated array harness did not compile: " + errors);
+    }
+
+    @Test
     void shouldGenerateBooleanLongAndDoubleLiterals() throws IOException {
         ExecutionRequestDto request = request(
                 "check",
