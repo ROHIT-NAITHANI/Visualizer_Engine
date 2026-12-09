@@ -99,6 +99,66 @@ class HarnessGeneratorTest {
     }
 
     @Test
+    void shouldGenerateFloatCharShortAndByteLiterals() throws IOException {
+        ExecutionRequestDto request = request(
+                "check",
+                List.of(
+                        new ParamDto("ratio", "float"),
+                        new ParamDto("initial", "char"),
+                        new ParamDto("offset", "short"),
+                        new ParamDto("level", "byte")
+                ),
+                objectMapper.createObjectNode()
+                        .put("ratio", 1.25)
+                        .put("initial", "R")
+                        .put("offset", (short) -1234)
+                        .put("level", (byte) -8)
+        );
+
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
+
+        assertTrue(source.contains("float ratio = 1.25F;"));
+        assertTrue(source.contains("char initial = 'R';"));
+        assertTrue(source.contains("short offset = -1234;"));
+        assertTrue(source.contains("byte level = -8;"));
+        assertTrue(source.contains("new Solution().check(ratio, initial, offset, level);"));
+    }
+
+    @Test
+    void shouldEscapeSingleQuoteInCharLiteral() throws IOException {
+        ExecutionRequestDto request = request(
+                "print",
+                List.of(new ParamDto("quote", "char")),
+                objectMapper.createObjectNode().put("quote", "'")
+        );
+
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
+
+        assertTrue(source.contains("char quote = '\\'';"));
+    }
+
+    @Test
+    void shouldRejectCharValueWithMoreThanOneCharacter() {
+        ExecutionRequestDto request = request(
+                "print",
+                List.of(new ParamDto("initial", "char")),
+                objectMapper.createObjectNode().put("initial", "too long")
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> harnessGenerator.generate(request, workspace)
+        );
+
+        assertEquals(
+                "char parameter must contain exactly one character.",
+                exception.getMessage()
+        );
+    }
+
+    @Test
     void shouldGenerateCallWithoutArgumentsWhenThereAreNoParameters() throws IOException {
         ExecutionRequestDto request = request(
                 "run",
@@ -132,8 +192,8 @@ class HarnessGeneratorTest {
     void shouldRejectUnsupportedParameterType() {
         ExecutionRequestDto request = request(
                 "run",
-                List.of(new ParamDto("value", "char")),
-                objectMapper.createObjectNode().put("value", "x")
+                List.of(new ParamDto("value", "Date")),
+                objectMapper.createObjectNode().put("value", "today")
         );
 
         IllegalArgumentException exception = assertThrows(
@@ -141,7 +201,7 @@ class HarnessGeneratorTest {
                 () -> harnessGenerator.generate(request, workspace)
         );
 
-        assertEquals("Unsupported type: char", exception.getMessage());
+        assertEquals("Unsupported type: Date", exception.getMessage());
     }
 
     private ExecutionRequestDto request(

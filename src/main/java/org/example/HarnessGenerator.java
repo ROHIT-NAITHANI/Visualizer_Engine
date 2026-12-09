@@ -66,7 +66,6 @@ public class HarnessGenerator {
     private JsonNode requireInputValue(ExecutionRequestDto request, ParamDto parameter) {
         JsonNode input = request.input();
         JsonNode value = input == null ? null : input.get(parameter.name()); // if request input is null then value is changed to null
-        System.out.println("this value\n" + value);
         if (value == null || value.isNull()) {
             throw new IllegalArgumentException(
                     "Missing input value for parameter: " + parameter.name()
@@ -93,12 +92,34 @@ public class HarnessGenerator {
             case "boolean" -> String.valueOf(v.asBoolean());
             case "long" -> v.asLong() + "L";
             case "double" -> String.valueOf(v.asDouble());
+            case "float" -> v.floatValue() + "F";
+            case "char" -> charLiteral(v.asText());
+            case "short", "byte" -> String.valueOf(v.asInt());
             case "int[]" -> {
                 List<String> items = new ArrayList<>();
                 v.forEach(n -> items.add(String.valueOf(n.asInt())));
                 yield "new int[]{" + String.join(", ", items) + "}";
             }
             default -> throw new IllegalArgumentException("Unsupported type: " + type);
+        };
+    }
+
+    private String charLiteral(String value) {
+        if (value.length() != 1) {
+            throw new IllegalArgumentException(
+                    "char parameter must contain exactly one character."
+            );
+        }
+
+        return switch (value.charAt(0)) {
+            case '\'' -> "'\\''";
+            case '\\' -> "'\\\\'";
+            case '\n' -> "'\\n'";
+            case '\r' -> "'\\r'";
+            case '\t' -> "'\\t'";
+            case '\b' -> "'\\b'";
+            case '\f' -> "'\\f'";
+            default -> "'" + value + "'";
         };
     }
 
