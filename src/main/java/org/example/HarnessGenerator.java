@@ -98,16 +98,7 @@ public class HarnessGenerator {
             case "boolean[]", "byte[]", "char[]", "short[]", "int[]",
                     "long[]", "float[]", "double[]", "String[]" ->
                     arrayLiteral(type.substring(0, type.length() - 2), v);
-            {
-                "code": "public class Solution {\n    public double averageTemperature(float[] temperatures) {\n        double total = 0;\n        for (float temperature : temperatures) {\n            total += temperature;\n        }\n        return total / temperatures.length;\n    }\n}",
-                    "methodName": "averageTemperature",
-                    "params": [
-                { "name": "temperatures", "type": "float[]" }
-  ],
-                "input": {
-                "temperatures": [20.0, 22.0, 24.0, 24.0]
-            }
-            } default -> throw new IllegalArgumentException("Unsupported type: " + type);
+            default -> throw new IllegalArgumentException("Unsupported type: " + type);
         };
     }
 
