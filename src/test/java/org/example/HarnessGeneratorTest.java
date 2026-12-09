@@ -1,43 +1,154 @@
 package org.example;
 
-
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.example.dtos.ExecutionRequestDto;
+import org.example.dtos.ParamDto;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HarnessGeneratorTest {
 
+    private final HarnessGenerator harnessGenerator = new HarnessGenerator();
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @TempDir
+    Path workspace;
+
     @Test
-    void shouldGenerateStringLiteral() {
-        // Arrange
-        String input = "hello";
+    void shouldGenerateHarnessWithIntegerArguments() throws IOException {
+        ExecutionRequestDto request = request(
+                "add",
+                List.of(new ParamDto("a", "int"), new ParamDto("b", "int")),
+                objectMapper.createObjectNode().put("a", 2).put("b", 3)
+        );
 
-        // Act
-        String result = "\"" + input + "\"";
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
 
-        // Assert
-        assertEquals("\"hello\"", result);
+        assertEquals(workspace.resolve("Main.java"), mainFile);
+        assertTrue(source.contains("int a = 2;"));
+        assertTrue(source.contains("int b = 3;"));
+        assertTrue(source.contains("new Solution().add(a, b);"));
     }
 
     @Test
-    void shouldEscapeDoubleQuotes() {
-        String input = "say \"hello\"";
+    void shouldEscapeSpecialCharactersInStringInput() throws IOException {
+        String input = "say \"hello\"\nworld\\";
+        ExecutionRequestDto request = request(
+                "print",
+                List.of(new ParamDto("text", "String")),
+                objectMapper.createObjectNode().put("text", input)
+        );
 
-        String result = "\"" +
-                input.replace("\"", "\\\"") +
-                "\"";
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
 
-        assertEquals("\"say \\\"hello\\\"\"", result);
+        assertTrue(source.contains("String text = \"say \\\"hello\\\"\\nworld\\\\\";"));
     }
 
     @Test
-    void shouldEscapeNewLine() {
-        String input = "hello\nworld";
+    void shouldGenerateIntArrayLiteral() throws IOException {
+        ObjectNode input = objectMapper.createObjectNode();
+        input.putArray("numbers").add(1).add(2).add(3);
+        ExecutionRequestDto request = request(
+                "sum",
+                List.of(new ParamDto("numbers", "int[]")),
+                input
+        );
 
-        String result = "\"" +
-                input.replace("\n", "\\n") +
-                "\"";
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
 
-        assertEquals("\"hello\\nworld\"", result);
+        assertTrue(source.contains("int[] numbers = new int[]{1, 2, 3};"));
+        assertTrue(source.contains("new Solution().sum(numbers);"));
+    }
+
+    @Test
+    void shouldGenerateBooleanLongAndDoubleLiterals() throws IOException {
+        ExecutionRequestDto request = request(
+                "check",
+                List.of(
+                        new ParamDto("active", "boolean"),
+                        new ParamDto("count", "long"),
+                        new ParamDto("ratio", "double")
+                ),
+                objectMapper.createObjectNode()
+                        .put("active", true)
+                        .put("count", Long.MAX_VALUE)
+                        .put("ratio", 3.14)
+        );
+
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
+
+        assertTrue(source.contains("boolean active = true;"));
+        assertTrue(source.contains("long count = 9223372036854775807L;"));
+        assertTrue(source.contains("double ratio = 3.14;"));
+        assertTrue(source.contains("new Solution().check(active, count, ratio);"));
+    }
+
+    @Test
+    void shouldGenerateCallWithoutArgumentsWhenThereAreNoParameters() throws IOException {
+        ExecutionRequestDto request = request(
+                "run",
+                List.of(),
+                objectMapper.createObjectNode()
+        );
+
+        Path mainFile = harnessGenerator.generate(request, workspace);
+        String source = Files.readString(mainFile);
+
+        assertTrue(source.contains("new Solution().run();"));
+    }
+
+    @Test
+    void shouldRejectMissingInputValue() {
+        ExecutionRequestDto request = request(
+                "add",
+                List.of(new ParamDto("a", "int")),
+                objectMapper.createObjectNode()
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> harnessGenerator.generate(request, workspace)
+        );
+
+        assertEquals("Missing input value for parameter: a", exception.getMessage());
+    }
+
+    @Test
+    void shouldRejectUnsupportedParameterType() {
+        ExecutionRequestDto request = request(
+                "run",
+                List.of(new ParamDto("value", "char")),
+                objectMapper.createObjectNode().put("value", "x")
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> harnessGenerator.generate(request, workspace)
+        );
+
+        assertEquals("Unsupported type: char", exception.getMessage());
+    }
+
+    private ExecutionRequestDto request(
+            String methodName,
+            List<ParamDto> params,
+            JsonNode input
+    ) {
+        return new ExecutionRequestDto("public class Solution {}", methodName, params, input);
     }
 }

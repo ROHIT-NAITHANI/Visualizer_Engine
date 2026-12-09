@@ -37,6 +37,7 @@ public class Main {
         if (request == null || request.code() == null || request.methodName() == null) {
             throw new IllegalArgumentException("Request must include code and methodName.");
         }
+        
         return request;
     }
 

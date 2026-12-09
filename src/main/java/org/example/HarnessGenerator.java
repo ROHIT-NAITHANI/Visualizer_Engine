@@ -11,6 +11,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HarnessGenerator {
+//    this is how the requests this looked
+//    ExecutionRequestDto[code=public class Solution {
+//        public int add(int a, int b) {
+//            return a + b;
+//        }
+//    }, methodName=add, params=[ParamDto[name=a, type=int], ParamDto[name=b, type=int]], input={"a":2,"b":3}]
+
+
+
+//    The first %s is replaced by declarations—the code that declares variables from the request’s inputs.
+//    The next %s is replaced by request.methodName().
+//    The last %s is replaced by argumentNames, the parameter variable names.
 
     public Path generate(ExecutionRequestDto request, Path workspace) throws IOException {
         String declarations = buildDeclarations(request);
@@ -27,19 +39,18 @@ public class HarnessGenerator {
         return mainFile;
     }
 
+
+
+//    this is to convert the request to variable declarations
     private String buildDeclarations(ExecutionRequestDto request) {
-        if (request.params() == null) {
+        List<ParamDto> parameters = request.params();
+        if (parameters == null) {
             return "";
         }
 
         StringBuilder declarations = new StringBuilder();
-        for (ParamDto parameter : request.params()) {
-            JsonNode value = request.input() == null ? null : request.input().get(parameter.name());
-            if (value == null || value.isNull()) {
-                throw new IllegalArgumentException(
-                        "Missing input value for parameter: " + parameter.name()
-                );
-            }
+        for (ParamDto parameter : parameters) {
+            JsonNode value = requireInputValue(request, parameter);
             declarations
                     .append("        ")
                     .append(parameter.type())
@@ -52,6 +63,18 @@ public class HarnessGenerator {
         return declarations.toString();
     }
 
+    private JsonNode requireInputValue(ExecutionRequestDto request, ParamDto parameter) {
+        JsonNode input = request.input();
+        JsonNode value = input == null ? null : input.get(parameter.name()); // if request input is null then value is changed to null
+        System.out.println("this value\n" + value);
+        if (value == null || value.isNull()) {
+            throw new IllegalArgumentException(
+                    "Missing input value for parameter: " + parameter.name()
+            );
+        }
+        return value;
+    }
+
     private String buildArgumentNames(ExecutionRequestDto request) {
         if (request.params() == null) {
             return "";
@@ -61,10 +84,15 @@ public class HarnessGenerator {
                 .collect(java.util.stream.Collectors.joining(", "));
     }
 
+
+    // this will return the value of the jsonNode to a string
     private String literal(String type, JsonNode v) {
         return switch (type) {
             case "String" -> "\"" + escapeJavaString(v.asText()) + "\"";
             case "int" -> String.valueOf(v.asInt());
+            case "boolean" -> String.valueOf(v.asBoolean());
+            case "long" -> v.asLong() + "L";
+            case "double" -> String.valueOf(v.asDouble());
             case "int[]" -> {
                 List<String> items = new ArrayList<>();
                 v.forEach(n -> items.add(String.valueOf(n.asInt())));
